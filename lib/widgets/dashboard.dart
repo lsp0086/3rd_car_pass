@@ -17,11 +17,12 @@ class Dashboard extends StatefulWidget {
 
 class _DashboardState extends State<Dashboard>
     with SingleTickerProviderStateMixin {
-  static const _cycleMs = 1200;
+  static const _cycleMs = 1200; // 一轮远近交替：3 次闪远光 + 回落近光
+  static const _flashRounds = 3; // 一次「远近光交替」操作共演 3 轮，播完即停
 
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: _cycleMs),
+    duration: const Duration(milliseconds: _cycleMs * _flashRounds),
   );
 
   LightState get state => widget.state;
@@ -44,25 +45,31 @@ class _DashboardState extends State<Dashboard>
     super.dispose();
   }
 
-  /// 仅「远近光交替 / 双闪」需要闪烁动画；静态灯光下停止 controller，
-  /// 避免无意义的逐帧重绘，保证界面流畅。
+  /// 闪烁类灯光启动动画；静态灯光下停止 controller，避免无意义逐帧重绘。
+  /// 远近光交替只播 [._flashRounds] 轮（单次前向播放，播完自动停在近光），
+  /// 双闪 / 转向灯则持续闪烁（对应真实车灯直至复位）。
   void _syncAnimation() {
-    final blinking = widget.state.flashing || widget.state.hazard;
-    if (blinking) {
-      if (!_controller.isAnimating) _controller.repeat();
-    } else {
-      if (_controller.isAnimating) _controller.stop();
-      if (_controller.value != 0) _controller.value = 0;
+    final state = widget.state;
+    if (_controller.isAnimating) _controller.stop();
+    if (_controller.value != 0) _controller.value = 0;
+    if (state.flashing) {
+      // 一次操作 = 3 轮，播完动画停在近光状态。
+      _controller.forward(from: 0);
+    } else if (state.hazard || state.leftTurn || state.rightTurn) {
+      _controller.repeat();
     }
   }
 
   bool _hazardOn(int elapsedMs) =>
       (elapsedMs ~/ 500) % 2 == 0; // 双闪 0.5s 亮 / 0.5s 灭
 
+  // 转向灯与双闪同步频：0.5s 亮 / 0.5s 灭。
+  bool _turnOn(int elapsedMs) => (elapsedMs ~/ 500) % 2 == 0;
+
   bool _flashHighOn(int elapsedMs) {
-    // 一次远近交替 = 3 次闪远光（250ms 亮 / 150ms 灭），随后回落到近光。
+    // 一轮 = 3 次闪远光（250ms 亮 / 100ms 灭），末段回落近光停留 250ms。
     final k = elapsedMs % _cycleMs;
-    return k < 900 && (k % 400) < 250;
+    return k < 950 && (k % 350) < 250;
   }
 
   @override
@@ -76,6 +83,8 @@ class _DashboardState extends State<Dashboard>
           final highOn =
               state.high || (state.flashing && _flashHighOn(elapsedMs));
           final hazardOn = state.hazard && _hazardOn(elapsedMs);
+          final leftOn = state.leftTurn && _turnOn(elapsedMs);
+          final rightOn = state.rightTurn && _turnOn(elapsedMs);
 
           return ClipRRect(
             borderRadius: BorderRadius.circular(18),
@@ -89,6 +98,8 @@ class _DashboardState extends State<Dashboard>
                         positionOn: state.position,
                         lowOn: state.low,
                         highOn: highOn,
+                        leftTurnOn: leftOn,
+                        rightTurnOn: rightOn,
                         fogOn: state.fog,
                         hazardOn: hazardOn,
                       ),
@@ -166,6 +177,8 @@ class _CarPainter extends CustomPainter {
   final bool positionOn;
   final bool lowOn;
   final bool highOn;
+  final bool leftTurnOn;
+  final bool rightTurnOn;
   final bool fogOn;
   final bool hazardOn;
 
@@ -173,6 +186,8 @@ class _CarPainter extends CustomPainter {
     required this.positionOn,
     required this.lowOn,
     required this.highOn,
+    required this.leftTurnOn,
+    required this.rightTurnOn,
     required this.fogOn,
     required this.hazardOn,
   });
@@ -186,6 +201,8 @@ class _CarPainter extends CustomPainter {
   static const _hazardColor = Color(0xFFFF5252);
   static const _fogColor = Color(0xFFFFD54F);
   static const _positionColor = Color(0xFFFF8A3D);
+  static const _turnColor = Color(0xFFFFB300); // 转向灯（琥珀色）
+  static const _turnCluster = Color(0xFF3DDC84); // 仪表盘绿色转向指示灯
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -425,6 +442,90 @@ class _CarPainter extends CustomPainter {
         );
       }
     }
+
+    // ---- 转向灯（车头前角琥珀色闪灯 + 风挡上的绿色仪表箭头）----
+    if (leftTurnOn) {
+      _drawTurnSignal(
+        canvas,
+        sideX: cx - carW / 2 + carW * 0.05,
+        lampY: lampY,
+        clusterCenter: Offset(cx - carW * 0.16, top + carH * 0.235),
+        arrowW: carW * 0.075,
+        carW: carW,
+        carH: carH,
+        left: true,
+      );
+    }
+    if (rightTurnOn) {
+      _drawTurnSignal(
+        canvas,
+        sideX: cx + carW / 2 - carW * 0.05,
+        lampY: lampY,
+        clusterCenter: Offset(cx + carW * 0.16, top + carH * 0.235),
+        arrowW: carW * 0.075,
+        carW: carW,
+        carH: carH,
+        left: false,
+      );
+    }
+  }
+
+  /// 单侧转向灯：前角琥珀色灯珠（带辉光）+ 风挡上的绿色箭头指示灯。
+  void _drawTurnSignal(
+    Canvas canvas, {
+    required double sideX,
+    required double lampY,
+    required Offset clusterCenter,
+    required double arrowW,
+    required double carW,
+    required double carH,
+    required bool left,
+  }) {
+    // 前角琥珀色灯珠
+    final lampRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(sideX, lampY - carH * 0.015),
+        width: carW * 0.10,
+        height: carH * 0.055,
+      ),
+      const Radius.circular(5),
+    );
+    canvas.drawRRect(
+      lampRect,
+      Paint()
+        ..color = const Color(0x66FFB300)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+    canvas.drawRRect(lampRect, Paint()..color = _turnColor);
+
+    // 风挡上的绿色箭头（三角形 + 尾部横杆），对应仪表盘转向指示灯
+    final arrowColor = _turnCluster;
+    final dir = left ? -1.0 : 1.0;
+    final tip = clusterCenter + Offset(dir * arrowW / 2, 0);
+    final tail = clusterCenter - Offset(dir * arrowW / 2, 0);
+    final arrow = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo(tail.dx, tail.dy - arrowW * 0.45)
+      ..lineTo(tail.dx, tail.dy + arrowW * 0.45)
+      ..close();
+    canvas.drawPath(
+      arrow,
+      Paint()
+        ..color = const Color(0x553DDC84)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+    canvas.drawPath(arrow, Paint()..color = arrowColor);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: clusterCenter - Offset(dir * arrowW * 0.62, 0),
+          width: arrowW * 0.30,
+          height: arrowW * 0.55,
+        ),
+        Radius.circular(arrowW * 0.06),
+      ),
+      Paint()..color = arrowColor,
+    );
   }
 
   // 从 (x, top) 向上射出的梯形光束
@@ -470,6 +571,8 @@ class _CarPainter extends CustomPainter {
       old.positionOn != positionOn ||
       old.lowOn != lowOn ||
       old.highOn != highOn ||
+      old.leftTurnOn != leftTurnOn ||
+      old.rightTurnOn != rightTurnOn ||
       old.fogOn != fogOn ||
       old.hazardOn != hazardOn;
 }

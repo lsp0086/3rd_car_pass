@@ -31,7 +31,7 @@ class Car3App extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0D1218),
+        scaffoldBackgroundColor: const Color(0xFF0B1016),
         colorScheme: const ColorScheme.dark(
           primary: Color(0xFFFFC24B),
           onPrimary: Color(0xFF241A00),
@@ -40,6 +40,14 @@ class Car3App extends StatelessWidget {
           onSurface: Color(0xFFE6EBF1),
           error: Color(0xFFFF6B6B),
         ),
+        dialogTheme: const DialogThemeData(
+          backgroundColor: Color(0xFF141B24),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(20)),
+          ),
+        ),
+        splashFactory: InkSparkle.splashFactory,
       ),
       home: const HomePage(),
     );

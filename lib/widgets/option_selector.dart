@@ -65,11 +65,26 @@ class _OptionButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          color: selected ? const Color(0x33FFC24B) : const Color(0xFF161D26),
+          gradient: selected
+              ? const LinearGradient(
+                  colors: [Color(0x2AFFC24B), Color(0x14FFC24B)],
+                )
+              : const LinearGradient(
+                  colors: [Color(0xFF18202B), Color(0xFF121821)],
+                ),
           border: Border.all(
             color: selected ? const Color(0xFFFFC24B) : const Color(0x1FFFFFFF),
             width: selected ? 1.8 : 1,
           ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: const Color(0x59FFC24B),
+                    blurRadius: 16,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

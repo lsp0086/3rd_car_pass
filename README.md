@@ -1,16 +1,68 @@
-# car3_pass
+# car3_pass · 科目三灯光模拟训练
 
-A new Flutter project.
+面向驾照科目三「夜间灯光模拟考试」的横屏训练 App（Flutter）。内置真实考场语音播报、车头正视的灯光可视化仪表盘，以及按考场规则组卷的模拟考试流程，可用于考前熟悉灯光操作与限时节奏。
 
-## Getting Started
+## 功能特性
 
-This project is a starting point for a Flutter application.
+### 两种训练模式
 
-A few resources to get you started if this is your first Flutter project:
+- **单项训练**（自由练习）
+  - 右上角「选择题目」从题库（14 题）中指定题目，弹窗支持按题面 / 灯光操作关键字搜索，也可一键「随机抽一题」
+  - 语音播报后选择灯光操作，仪表盘即时预览灯光状态
+  - 组合操作（超越前方车辆：左转灯 → 远近光交替 → 右转灯 → 近光灯）**实时监测**：选对即自动记录该步并推进，全程无需提交；选错立即判错并展示完整正确答案
+- **模拟考试**（全真模拟）
+  - 按考场规则抽 8 题：第 1 题固定「请开启前照灯」，最后 1 题固定「路边临时停车」，中段随机
+  - 「急弯 / 坡道 / 拱桥 / 人行横道 / 无信号灯路口」五选一（远近光交替）
+  - 语音播报结束后开始限时倒计时：单步操作 5 秒、远近光交替 8 秒、双闪组合 6 秒，组合操作逐步计时
+  - 作答即时判定，答完全部题目评定成绩（错一题不通过），并提供错题回顾
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+### 灯光仪表盘
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+以「车头正视」方式实时呈现当前灯光组合：前照灯远近光、远近光交替闪烁动画（3 轮）、转向灯（琥珀色闪灯 + 仪表箭头）、双闪、雾灯、示廓灯及对应光束，左下角配速度表盘。
+
+### 其他细节
+
+- 题目文字按可用宽度自适应缩放（23pt 逐级递减），窄屏长题不溢出显示区域
+- 语音资源缺失时自动降级并有兜底计时，流程不会卡死
+
+## 运行方式
+
+```bash
+flutter pub get
+flutter run        # 应用锁定横屏，建议在平板 / 手机横屏下使用
+```
+
+## 项目结构
+
+```
+lib/
+├── main.dart                  # 入口：横屏锁定 + 全局主题
+├── data/question_bank.dart   # 题库与考场组卷规则（composeExam）
+├── models/light_state.dart   # 灯光操作枚举（含限时）与灯光状态推导
+├── pages/
+│   ├── home_page.dart        # 首页：两种训练模式入口
+│   ├── single_page.dart      # 单项训练（选题弹窗 / 组合题实时判定）
+│   └── exam_page.dart        # 模拟考试（规则弹窗 / 限时倒计时 / 结算）
+├── services/audio_service.dart  # 考场语音播报（assets/audio）
+└── widgets/                  # 题目卡片、题库选择弹窗、自适应题目文字、
+    │                             # 按钮、统计胶囊、步骤进度、选项区、
+    │                             # 灯光仪表盘、全局背景
+    └── ...
+assets/audio/                 # 考场语音播报素材（真实考试系统语音）
+```
+
+## 题库规则（对齐考场）
+
+| 题号 | 题目 | 正确操作 |
+| --- | --- | --- |
+| 固定第 1 题 | 请开启前照灯 | 开启前照灯 |
+| 近光题 | 同方向近距离跟车 / 与机动车会车 / 通过有交通信号灯控制的路口 | 近光灯 |
+| 五选一 | 急弯 / 坡道 / 拱桥 / 人行横道 / 无信号灯路口 | 远近光交替 |
+| 组合题 | 夜间超越前方车辆 | 左转 → 远近交替 → 右转 → 近光 |
+| 远光题 | 夜间在没有路灯照明条件不良情况下行驶 | 远光灯 |
+| 固定最后 1 题 | 路边临时停车 | 示廓灯 + 双闪 |
+
+## 环境要求
+
+- Flutter SDK ^3.10.7（开发验证版本 3.38.6）
+- audioplayers ^6.7.1（语音播报）
