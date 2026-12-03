@@ -1,0 +1,11 @@
+gradle-wrapper.jar
+/.gradle
+/captures/
+/gradlew
+/gradlew.bat
+/local.properties
+GeneratedPluginRegistrant.java
+.cxx/
+
+# 注意：key.properties 与 keystore/car3_lights.jks 为本项目刻意入库的默认签名 key，
+# 保证上传 GitHub / CI 打包时签名一致，请勿误删（本仓库为练习项目专用 key，不含真实隐私）。
